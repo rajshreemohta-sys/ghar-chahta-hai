@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Avatar } from "@/components/ui";
+import { Avatar, ButtonLink } from "@/components/ui";
 import { people } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { cn } from "@/lib/cn";
@@ -41,6 +41,11 @@ export function PersonPicker() {
           );
         })}
       </ul>
+      <div className="mt-5 flex justify-center">
+        <ButtonLink href="/status" variant="ghost" className="text-sm">
+          See who&apos;s done →
+        </ButtonLink>
+      </div>
     </section>
   );
 }

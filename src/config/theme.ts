@@ -14,6 +14,12 @@ export interface ColorClasses {
   text: string;
   /** Ring used around avatars and focus states */
   ring: string;
+  /** Plain fill with no hover, e.g. progress bars */
+  fill: string;
+  /** Border in the signature colour */
+  border: string;
+  /** Border that appears when a field inside is focused */
+  focusBorder: string;
   /** Hex value for places that need a raw colour (e.g. avatar backgrounds) */
   hex: string;
   softHex: string;
@@ -25,6 +31,9 @@ export const colorClasses: Record<SignatureColor, ColorClasses> = {
     soft: "bg-terracotta-soft",
     text: "text-terracotta-deep",
     ring: "ring-terracotta",
+    fill: "bg-terracotta",
+    border: "border-terracotta",
+    focusBorder: "focus-within:border-terracotta",
     hex: "#c8664a",
     softHex: "#f6ddd3",
   },
@@ -33,6 +42,9 @@ export const colorClasses: Record<SignatureColor, ColorClasses> = {
     soft: "bg-sage-soft",
     text: "text-sage-deep",
     ring: "ring-sage",
+    fill: "bg-sage",
+    border: "border-sage",
+    focusBorder: "focus-within:border-sage",
     hex: "#7e9c7f",
     softHex: "#dde8db",
   },
@@ -41,6 +53,9 @@ export const colorClasses: Record<SignatureColor, ColorClasses> = {
     soft: "bg-mustard-soft",
     text: "text-mustard-deep",
     ring: "ring-mustard",
+    fill: "bg-mustard",
+    border: "border-mustard",
+    focusBorder: "focus-within:border-mustard",
     hex: "#d9a640",
     softHex: "#f7e7bf",
   },
