@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Design tokens for ghar chahta hai.
+ * Warm, calm palette: cream base, cocoa text, and one signature
+ * colour per friend (terracotta, sage, mustard).
+ */
+@theme {
+  --color-cream: #fbf5ec;
+  --color-cream-deep: #f3e8d6;
+  --color-cocoa: #3e2c23;
+  --color-cocoa-soft: #7a6558;
+  --color-line: #eadbc6;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-terracotta: #c8664a;
+  --color-terracotta-deep: #a84f36;
+  --color-terracotta-soft: #f6ddd3;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-sage: #7e9c7f;
+  --color-sage-deep: #5f7f61;
+  --color-sage-soft: #dde8db;
+
+  --color-mustard: #d9a640;
+  --color-mustard-deep: #b3842a;
+  --color-mustard-soft: #f7e7bf;
+
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-card: 1.75rem;
+  --shadow-soft: 0 1px 2px rgb(62 44 35 / 0.04), 0 8px 24px -8px rgb(62 44 35 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(62 44 35 / 0.06), 0 16px 32px -12px rgb(62 44 35 / 0.2);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-cocoa);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-mustard-soft);
 }
