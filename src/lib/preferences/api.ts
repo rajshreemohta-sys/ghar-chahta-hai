@@ -1,6 +1,6 @@
 import type { PersonId } from "@/config/people";
 import type { Preferences } from "./schema";
-import type { OwnPreferencesResponse, PersonStatus } from "./types";
+import type { PreferencesResponse } from "./types";
 
 /**
  * Browser-side helpers for the preference routes. Every call resolves
@@ -32,13 +32,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<Result<T>> {
 const base = (person: PersonId) => `/api/preferences/${person}`;
 
 export const preferencesApi = {
-  statuses: () => request<{ statuses: PersonStatus[] }>("/api/status"),
-  load: (person: PersonId) => request<OwnPreferencesResponse>(base(person)),
-  unlock: (person: PersonId, pin: string) =>
-    request<{ ok: true }>(`${base(person)}/unlock`, { method: "POST", body: JSON.stringify({ pin }) }),
-  lock: (person: PersonId) => request<{ ok: true }>(`${base(person)}/lock`, { method: "POST" }),
-  create: (person: PersonId, pin: string, preferences: Preferences) =>
-    request<OwnPreferencesResponse>(base(person), { method: "POST", body: JSON.stringify({ pin, preferences }) }),
-  update: (person: PersonId, preferences: Preferences) =>
-    request<OwnPreferencesResponse>(base(person), { method: "PUT", body: JSON.stringify({ preferences }) }),
+  load: (person: PersonId) => request<PreferencesResponse>(base(person)),
+  save: (person: PersonId, preferences: Preferences) =>
+    request<PreferencesResponse>(base(person), { method: "PUT", body: JSON.stringify({ preferences }) }),
 };

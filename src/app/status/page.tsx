@@ -18,7 +18,7 @@ async function loadStatuses(): Promise<PersonStatus[] | null> {
   }
 }
 
-/** Shows who has finished. Answers never leave the server here, only done / not yet. */
+/** Shows who has filled in her preferences. */
 export default async function StatusPage() {
   await connection(); // always fresh, never cached at build time
   const statuses = await loadStatuses();
@@ -28,7 +28,7 @@ export default async function StatusPage() {
     <main className="mx-auto max-w-xl px-4 py-12 sm:px-6 sm:py-16">
       <h1 className="text-center font-display text-3xl font-semibold">Who&apos;s done?</h1>
       <p className="mt-2 text-center text-cocoa-soft">
-        Everyone&apos;s answers stay private. You&apos;ll only see who has finished.
+        Once all three of you have filled in your wishlists, you can start comparing flats.
       </p>
 
       {statuses === null ? (

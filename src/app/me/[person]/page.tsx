@@ -21,7 +21,7 @@ export default async function PersonPage({ params }: PageProps<"/me/[person]">) 
         <Avatar person={person} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl font-semibold">{person.name}&apos;s ghar wishlist</h1>
-          <p className="text-sm text-cocoa-soft">🔒 Private: only you can see your answers</p>
+          <p className="text-sm text-cocoa-soft">What matters to you in a home</p>
         </div>
         <Link href="/" className="shrink-0 rounded-full px-3 py-2 text-sm font-bold text-cocoa-soft hover:bg-white/60 hover:text-cocoa">
           Home

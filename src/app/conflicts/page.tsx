@@ -44,7 +44,7 @@ export default async function ConflictsPage() {
         <Notice tone="error">We couldn&apos;t run the check just now. Please refresh in a moment.</Notice>
       ) : !result.complete ? (
         <WaitingForEveryone waitingFor={result.waitingFor}>
-          The check runs once all three of you have shared your answers. Until then, everyone&apos;s answers stay private.
+          The check runs once all three of you have filled in your wishlists.
         </WaitingForEveryone>
       ) : (
         <Report group={result.group} />

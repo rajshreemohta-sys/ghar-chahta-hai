@@ -16,7 +16,7 @@ export function Hero() {
         ghar chahta hai
       </h1>
       <p className="mt-5 max-w-md text-lg leading-relaxed text-cocoa-soft">
-        Let&apos;s find a home that works for all three of you, without the WhatsApp back-and-forth.
+        Let&apos;s find a place that feels like ‘ghar’.
       </p>
     </section>
   );

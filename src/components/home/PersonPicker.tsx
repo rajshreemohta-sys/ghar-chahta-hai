@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Avatar, ButtonLink } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { people } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { cn } from "@/lib/cn";
@@ -41,23 +41,17 @@ export function PersonPicker() {
           );
         })}
       </ul>
-      <div className="mt-5 flex flex-wrap justify-center gap-1">
-        <ButtonLink href="/status" variant="ghost" className="text-sm">
-          See who&apos;s done →
-        </ButtonLink>
-        <ButtonLink href="/conflicts" variant="ghost" className="text-sm">
-          Conflict check →
-        </ButtonLink>
-        <ButtonLink href="/listings" variant="ghost" className="text-sm">
-          Flats →
-        </ButtonLink>
-        <ButtonLink href="/review" variant="ghost" className="text-sm">
-          Review →
-        </ButtonLink>
-        <ButtonLink href="/shortlist" variant="ghost" className="text-sm">
-          Shortlist →
-        </ButtonLink>
-      </div>
+      <nav aria-label="Flats" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold text-cocoa-soft">
+        {[
+          { href: "/listings/new", label: "+ Add a flat" },
+          { href: "/review", label: "Review flats →" },
+          { href: "/shortlist", label: "Shortlist →" },
+        ].map((link) => (
+          <Link key={link.href} href={link.href} className="whitespace-nowrap rounded-full px-2 py-1 hover:bg-cream-deep hover:text-cocoa">
+            {link.label}
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }

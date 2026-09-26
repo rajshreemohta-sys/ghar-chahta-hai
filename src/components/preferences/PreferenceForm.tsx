@@ -5,8 +5,8 @@ import type { Person } from "@/config/people";
 import { Button, Notice, Spinner } from "@/components/ui";
 import { preferencesApi } from "@/lib/preferences/api";
 import { countMustHaves, toPreferences, tooManyMustHaves, validateStep, type Draft, type DraftPatch } from "@/lib/preferences/draft";
-import { pinSchema, preferencesSchema } from "@/lib/preferences/schema";
-import type { OwnPreferencesResponse } from "@/lib/preferences/types";
+import { preferencesSchema } from "@/lib/preferences/schema";
+import type { PreferencesResponse } from "@/lib/preferences/types";
 import type { SummarySection } from "./PreferenceSummary";
 import { ProgressSteps } from "./ProgressSteps";
 import { AnchorsStep } from "./steps/AnchorsStep";
@@ -19,19 +19,17 @@ const STEPS = ["budget", "areas", "anchors", "flat", "review"] as const;
 type Step = (typeof STEPS)[number];
 const LABELS = ["Budget", "Areas", "Places", "The flat", "Review"];
 
-type Saved = Extract<OwnPreferencesResponse, { state: "unlocked" }>;
+type Saved = Extract<PreferencesResponse, { state: "saved" }>;
 
 interface Props {
   person: Person;
   initial: Draft;
   mode: "new" | "edit";
   onSaved: (saved: Saved) => void;
-  /** Called when the server says her PIN session is no longer valid. */
-  onNeedsPin: () => void;
   onCancel?: () => void;
 }
 
-export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onCancel }: Props) {
+export function PreferenceForm({ person, initial, mode, onSaved, onCancel }: Props) {
   const [stepIndex, setStepIndex] = useState(0);
   const [draft, setDraft] = useState<Draft>(initial);
   // Errors only appear once she's tried to move on from a step.
@@ -40,8 +38,6 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
   const [confirmedMustHaves, setConfirmedMustHaves] = useState(0);
   const [warningRequested, setWarningRequested] = useState(false);
   const [returnToReview, setReturnToReview] = useState(false);
-  const [pin, setPin] = useState("");
-  const [pinConfirm, setPinConfirm] = useState("");
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -68,13 +64,6 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
     flat: tried.flat ? validateStep.flat(draft) : null,
   };
 
-  function pinProblem(): string | null {
-    if (!isNew) return null;
-    if (!pinSchema.safeParse(pin).success) return "Your PIN should be exactly 4 digits.";
-    if (pin !== pinConfirm) return "Those two PINs don't match. Try typing them again.";
-    return null;
-  }
-  const pinError = tried.review ? pinProblem() : null;
 
   function stepIsValid(s: Step): boolean {
     switch (s) {
@@ -123,7 +112,6 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
       goTo(firstBad);
       return;
     }
-    if (pinProblem()) return;
 
     const parsed = preferencesSchema.safeParse(toPreferences(draft));
     if (!parsed.success) {
@@ -133,18 +121,11 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
 
     setSaving(true);
     setSubmitError(null);
-    const result = isNew
-      ? await preferencesApi.create(person.id, pin, parsed.data)
-      : await preferencesApi.update(person.id, parsed.data);
+    const result = await preferencesApi.save(person.id, parsed.data);
     setSaving(false);
 
-    if (result.ok && result.data.state === "unlocked") {
+    if (result.ok && result.data.state === "saved") {
       onSaved(result.data);
-      return;
-    }
-    if (!result.ok && (result.status === 401 || result.status === 409)) {
-      // 401: PIN session ended. 409: someone already saved answers for her.
-      onNeedsPin();
       return;
     }
     setSubmitError(result.ok ? "Something went wrong on our side. Please try again." : result.error);
@@ -174,16 +155,7 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
           />
         )}
         {step === "review" && (
-          <ReviewStep
-            draft={draft}
-            isNew={isNew}
-            pin={pin}
-            pinConfirm={pinConfirm}
-            onPinChange={setPin}
-            onPinConfirmChange={setPinConfirm}
-            pinError={pinError}
-            onEdit={editSection}
-          />
+          <ReviewStep draft={draft} onEdit={editSection} />
         )}
         {submitError && (
           <Notice tone="error" className="mt-5">

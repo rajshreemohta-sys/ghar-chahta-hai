@@ -58,11 +58,7 @@ export const preferencesSchema = z.object({
     .refine((f) => Object.keys(f).length > 0, { error: "Answer at least one feature so we know what matters." }),
 });
 
-export const pinSchema = z.string().regex(/^\d{4}$/, { error: "Your PIN should be exactly 4 digits." });
-
-export const createBodySchema = z.object({ pin: pinSchema, preferences: preferencesSchema });
-export const updateBodySchema = z.object({ preferences: preferencesSchema });
-export const unlockBodySchema = z.object({ pin: pinSchema });
+export const saveBodySchema = z.object({ preferences: preferencesSchema });
 
 export type Anchor = z.infer<typeof anchorSchema>;
 export type FeatureChoice = z.infer<typeof featureChoiceSchema>;

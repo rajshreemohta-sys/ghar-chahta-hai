@@ -15,5 +15,4 @@ export const env = {
   // Accept the names the Vercel ↔ Supabase integration sets, as well as our own.
   supabaseUrl: () => required(["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
   supabaseSecretKey: () => required(["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"]),
-  sessionSecret: () => required(["SESSION_SECRET"]),
 };

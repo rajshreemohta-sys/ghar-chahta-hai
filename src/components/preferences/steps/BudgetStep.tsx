@@ -25,7 +25,7 @@ export function BudgetStep({ person, draft, onChange, error }: Props) {
     <div>
       <StepHeading
         title="What's the most you can put toward rent each month?"
-        hint="Just your share, not the whole flat. Be honest; this stays private."
+        hint="Just your share, not the whole flat."
       />
       <label htmlFor="max-rent" className="sr-only">
         Your monthly rent contribution in rupees
