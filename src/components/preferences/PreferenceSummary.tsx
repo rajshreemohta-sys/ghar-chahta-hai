@@ -50,7 +50,11 @@ export function PreferenceSummary({ preferences: p, onEdit }: Props) {
           <ul className="flex flex-col gap-1">
             {p.anchors.map((a, i) => (
               <li key={i}>
-                📍 {a.label}, <span className="font-bold">{a.maxMinutes} min</span>
+                📍 {a.label}
+                {a.area && !a.label.toLowerCase().includes(a.area.toLowerCase()) && (
+                  <span className="text-cocoa-soft"> ({a.area})</span>
+                )}
+                , <span className="font-bold">{a.maxMinutes} min</span>
               </li>
             ))}
           </ul>

@@ -70,6 +70,24 @@ export async function getStatuses(): Promise<PersonStatus[]> {
   return people.map((p) => ({ person: p.id, done: done.has(p.id) }));
 }
 
+export type GroupResult =
+  | { complete: true; group: Record<PersonId, Preferences> }
+  | { complete: false; waitingFor: PersonId[] };
+
+/**
+ * Everyone's answers, but ONLY once all three have submitted. Before that,
+ * just who we're still waiting for. Used by the conflict check (server-side).
+ */
+export async function getGroupIfComplete(): Promise<GroupResult> {
+  const { data, error } = await db().from(TABLE).select(PUBLIC_COLUMNS).returns<Row[]>();
+  if (error) fail("getGroupIfComplete", error);
+  const rows = new Map((data ?? []).map((r) => [r.person, r]));
+  const waitingFor = people.map((p) => p.id).filter((id) => !rows.has(id));
+  if (waitingFor.length) return { complete: false, waitingFor };
+  const group = Object.fromEntries(people.map((p) => [p.id, fromRow(rows.get(p.id)!).preferences]));
+  return { complete: true, group: group as Record<PersonId, Preferences> };
+}
+
 export async function exists(person: PersonId): Promise<boolean> {
   const { data, error } = await db().from(TABLE).select("person").eq("person", person).maybeSingle();
   if (error) fail("exists", error);

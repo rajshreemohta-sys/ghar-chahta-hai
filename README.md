@@ -16,12 +16,19 @@ npm install
 npm run dev
 ```
 
+## Tests
+```bash
+npm test
+```
+
 ## Where things live
 - `src/config/people.ts`: the three friends (name, colour, avatar). Single source of truth.
 - `src/config/theme.ts`: signature colour → Tailwind classes.
 - `src/app/globals.css`: design tokens (colours, fonts, radii, shadows).
 - `src/components/ui/`: reusable `Card`, `Button`, `Avatar`.
 - `src/components/home/`: home screen sections.
+- `src/config/geo.ts`: rough area locations and travel-time estimates (swap for real map data later).
+- `src/lib/conflicts/analyze.ts`: the conflict check (pure function, tested in `analyze.test.ts`).
 
 ## Database
 - `npm run db:migrate`: applies `supabase/migrations/*.sql` (needs `.env.local`, from `vercel env pull .env.local`).

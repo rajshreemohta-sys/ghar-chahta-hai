@@ -3,9 +3,10 @@ import { colorClasses } from "@/config/theme";
 import { getAvatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/cn";
 
-type Size = "sm" | "md" | "lg" | "xl";
+type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
 const sizes: Record<Size, string> = {
+  xs: "size-6 ring-1 ring-offset-1",
   sm: "size-10 ring-2",
   md: "size-14 ring-3",
   lg: "size-24 ring-4",

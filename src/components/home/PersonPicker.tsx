@@ -41,9 +41,12 @@ export function PersonPicker() {
           );
         })}
       </ul>
-      <div className="mt-5 flex justify-center">
+      <div className="mt-5 flex flex-wrap justify-center gap-1">
         <ButtonLink href="/status" variant="ghost" className="text-sm">
           See who&apos;s done →
+        </ButtonLink>
+        <ButtonLink href="/conflicts" variant="ghost" className="text-sm">
+          Conflict check →
         </ButtonLink>
       </div>
     </section>

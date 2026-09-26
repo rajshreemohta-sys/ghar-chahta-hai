@@ -1,5 +1,7 @@
 "use client";
 
+import { areaInText } from "@/config/geo";
+import { PUNE_AREAS, type PuneArea } from "@/config/options";
 import type { Person } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { Button } from "@/components/ui";
@@ -56,10 +58,30 @@ export function AnchorsStep({ person, draft, onChange, errors }: Props) {
             <input
               id={`anchor-label-${i}`}
               value={anchor.label}
-              onChange={(e) => edit(i, { label: e.target.value })}
+              onChange={(e) => {
+                const label = e.target.value;
+                // If she hasn't picked an area yet, pick it up from the name ("Office in Hinjewadi").
+                edit(i, anchor.area ? { label } : { label, area: areaInText(label) });
+              }}
               placeholder="Office in Hinjewadi"
               className="mt-1 w-full rounded-xl border border-line bg-cream/50 px-3 py-3 outline-none focus:border-cocoa-soft"
             />
+            <label className="mt-3 block text-sm font-semibold text-cocoa-soft" htmlFor={`anchor-area-${i}`}>
+              Which area is it in?
+            </label>
+            <select
+              id={`anchor-area-${i}`}
+              value={anchor.area ?? ""}
+              onChange={(e) => edit(i, { area: (e.target.value || null) as PuneArea | null })}
+              className="mt-1 w-full rounded-xl border border-line bg-cream/50 px-3 py-3 outline-none focus:border-cocoa-soft"
+            >
+              <option value="">Somewhere else / not sure</option>
+              {PUNE_AREAS.map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
+            </select>
             <label className="mt-3 block text-sm font-semibold text-cocoa-soft" htmlFor={`anchor-min-${i}`}>
               Longest commute you&apos;re okay with
             </label>
@@ -84,7 +106,7 @@ export function AnchorsStep({ person, draft, onChange, errors }: Props) {
           type="button"
           variant="secondary"
           className="mt-4"
-          onClick={() => onChange((d) => ({ anchors: [...d.anchors, { label: "", maxMinutes: "" }] }))}
+          onClick={() => onChange((d) => ({ anchors: [...d.anchors, { label: "", maxMinutes: "", area: null }] }))}
         >
           + Add a place
         </Button>

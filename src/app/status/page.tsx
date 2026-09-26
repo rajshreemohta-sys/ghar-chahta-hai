@@ -66,6 +66,13 @@ export default async function StatusPage() {
               ? "All three are in! 🎉 Next up: checking for any clashes."
               : `${doneCount} of ${people.length} done. We'll wait for everyone before comparing anything.`}
           </p>
+          {doneCount === people.length && (
+            <div className="mt-4 flex justify-center">
+              <ButtonLink href="/conflicts" color="sage">
+                Run the conflict check →
+              </ButtonLink>
+            </div>
+          )}
         </>
       )}
 

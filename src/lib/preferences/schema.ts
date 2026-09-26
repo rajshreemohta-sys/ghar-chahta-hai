@@ -31,6 +31,8 @@ export const anchorSchema = z.object({
     .int({ error: "Use whole minutes." })
     .min(COMMUTE_MIN, { error: `Commute time should be at least ${COMMUTE_MIN} minutes.` })
     .max(COMMUTE_MAX, { error: `Commute time can be up to ${COMMUTE_MAX} minutes.` }),
+  /** Which area the place is in, so the conflict check can estimate travel. Optional. */
+  area: z.enum(PUNE_AREAS).nullable().optional(),
 });
 
 export const featureChoiceSchema = z.discriminatedUnion("level", [

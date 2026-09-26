@@ -1,3 +1,4 @@
+import { areaInText } from "@/config/geo";
 import type { FeatureId, PuneArea } from "@/config/options";
 import {
   anchorSchema,
@@ -15,7 +16,7 @@ import {
 export interface Draft {
   maxRent: string;
   excludedAreas: PuneArea[];
-  anchors: { label: string; maxMinutes: string }[];
+  anchors: { label: string; maxMinutes: string; area: PuneArea | null }[];
   minBathrooms: number;
   features: Partial<Record<FeatureId, FeatureChoice>>;
 }
@@ -35,7 +36,12 @@ export function draftFrom(prefs: Preferences): Draft {
   return {
     maxRent: String(prefs.maxRent),
     excludedAreas: prefs.excludedAreas,
-    anchors: prefs.anchors.map((a) => ({ label: a.label, maxMinutes: String(a.maxMinutes) })),
+    // Older answers have no area; fill it in from the label when we can ("Office in Hinjewadi").
+    anchors: prefs.anchors.map((a) => ({
+      label: a.label,
+      maxMinutes: String(a.maxMinutes),
+      area: a.area ?? areaInText(a.label),
+    })),
     minBathrooms: prefs.minBathrooms,
     features: prefs.features,
   };
@@ -51,7 +57,7 @@ export function toPreferences(draft: Draft): Preferences {
   return {
     maxRent: parseNumber(draft.maxRent),
     excludedAreas: draft.excludedAreas,
-    anchors: draft.anchors.map((a) => ({ label: a.label.trim(), maxMinutes: parseNumber(a.maxMinutes) })),
+    anchors: draft.anchors.map((a) => ({ label: a.label.trim(), maxMinutes: parseNumber(a.maxMinutes), area: a.area })),
     minBathrooms: draft.minBathrooms,
     features: draft.features,
   };
