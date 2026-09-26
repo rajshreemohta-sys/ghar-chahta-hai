@@ -11,6 +11,7 @@ const has = (...features: FeatureId[]) => ({ ...noFeatures, ...Object.fromEntrie
 const flat = (over: Partial<Listing> = {}): Listing => ({
   id: "test",
   createdAt: "2026-09-26T00:00:00Z",
+  status: "queue",
   addedBy: "riya",
   nickname: "",
   url: "",

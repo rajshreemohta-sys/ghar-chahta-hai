@@ -60,10 +60,16 @@ export const listingSchema = z.object({
 export type ListingInput = z.infer<typeof listingSchema>;
 export type CommuteEntry = z.infer<typeof commuteEntrySchema>;
 
+/** Where a flat is in the group's review. Discarding never deletes, so it can be undone. */
+export const LISTING_STATUSES = ["queue", "shortlisted", "discarded"] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+export const statusSchema = z.object({ status: z.enum(LISTING_STATUSES, { error: "That isn't a place a flat can go." }) });
+
 /** A saved flat, as the app reads it back. */
 export interface Listing extends ListingInput {
   id: string;
   createdAt: string;
+  status: ListingStatus;
 }
 
 /**

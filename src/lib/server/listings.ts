@@ -1,7 +1,7 @@
 import "server-only";
 import { areaInText } from "@/config/geo";
 import type { PersonId } from "@/config/people";
-import type { Listing, ListingAnchor, ListingInput } from "@/lib/listings/schema";
+import type { Listing, ListingAnchor, ListingInput, ListingStatus } from "@/lib/listings/schema";
 import { DatabaseError, getGroupIfComplete } from "./preferences";
 import { db } from "./supabase";
 
@@ -21,9 +21,10 @@ interface Row {
   commutes: Listing["commutes"];
   notes: string | null;
   created_at: string;
+  status: ListingStatus;
 }
 
-const COLUMNS = "id, added_by, nickname, url, rent, area, floor, bedrooms, bathrooms, features, commutes, notes, created_at";
+const COLUMNS = "id, added_by, nickname, url, rent, area, floor, bedrooms, bathrooms, features, commutes, notes, created_at, status";
 
 function fromRow(r: Row): Listing {
   return {
@@ -40,6 +41,7 @@ function fromRow(r: Row): Listing {
     commutes: r.commutes,
     notes: r.notes ?? "",
     createdAt: r.created_at,
+    status: r.status,
   };
 }
 
@@ -85,9 +87,23 @@ export async function createListing(input: ListingInput): Promise<Listing> {
   return fromRow(data);
 }
 
-/** All flats, newest first. */
-export async function listListings(): Promise<Listing[]> {
-  const { data, error } = await db().from(TABLE).select(COLUMNS).order("created_at", { ascending: false }).returns<Row[]>();
+/** All flats (optionally only those with one status), newest first. */
+export async function listListings(status?: ListingStatus): Promise<Listing[]> {
+  let query = db().from(TABLE).select(COLUMNS).order("created_at", { ascending: false });
+  if (status) query = query.eq("status", status);
+  const { data, error } = await query.returns<Row[]>();
   if (error) fail("listListings", error);
   return (data ?? []).map(fromRow);
+}
+
+/** Moves a flat to the queue, the shortlist, or the discard pile. Returns false if it doesn't exist. */
+export async function setListingStatus(id: string, status: ListingStatus): Promise<boolean> {
+  const { data, error } = await db()
+    .from(TABLE)
+    .update({ status, status_changed_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) fail("setListingStatus", error);
+  return data !== null;
 }

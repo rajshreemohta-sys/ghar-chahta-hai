@@ -51,6 +51,12 @@ export function PersonPicker() {
         <ButtonLink href="/listings" variant="ghost" className="text-sm">
           Flats →
         </ButtonLink>
+        <ButtonLink href="/review" variant="ghost" className="text-sm">
+          Review →
+        </ButtonLink>
+        <ButtonLink href="/shortlist" variant="ghost" className="text-sm">
+          Shortlist →
+        </ButtonLink>
       </div>
     </section>
   );
