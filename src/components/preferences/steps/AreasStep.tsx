@@ -4,14 +4,14 @@ import { PUNE_AREAS, type PuneArea } from "@/config/options";
 import type { Person } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { cn } from "@/lib/cn";
-import type { Draft } from "@/lib/preferences/draft";
+import type { Draft, DraftPatch } from "@/lib/preferences/draft";
 import { FieldError } from "../FieldError";
 import { StepHeading } from "../StepHeading";
 
 interface Props {
   person: Person;
   draft: Draft;
-  onChange: (patch: Partial<Draft>) => void;
+  onChange: (patch: DraftPatch) => void;
   error: string | null;
 }
 
@@ -20,10 +20,12 @@ export function AreasStep({ person, draft, onChange, error }: Props) {
   const excluded = new Set(draft.excludedAreas);
 
   function toggle(area: PuneArea) {
-    const next = new Set(excluded);
-    if (next.has(area)) next.delete(area);
-    else next.add(area);
-    onChange({ excludedAreas: PUNE_AREAS.filter((a) => next.has(a)) });
+    onChange((d) => {
+      const next = new Set(d.excludedAreas);
+      if (next.has(area)) next.delete(area);
+      else next.add(area);
+      return { excludedAreas: PUNE_AREAS.filter((a) => next.has(a)) };
+    });
   }
 
   return (

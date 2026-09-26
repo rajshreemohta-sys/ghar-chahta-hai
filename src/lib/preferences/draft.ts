@@ -20,6 +20,9 @@ export interface Draft {
   features: Partial<Record<FeatureId, FeatureChoice>>;
 }
 
+/** A change to the draft, either fixed or computed from the latest draft. */
+export type DraftPatch = Partial<Draft> | ((current: Draft) => Partial<Draft>);
+
 export const emptyDraft: Draft = {
   maxRent: "",
   excludedAreas: [],

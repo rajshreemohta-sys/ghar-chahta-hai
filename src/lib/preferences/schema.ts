@@ -6,6 +6,10 @@ import { FEATURE_IDS, PUNE_AREAS } from "@/config/options";
  * and the API routes (the real gatekeeper).
  */
 
+// Any rule below without its own friendly message falls back to this,
+// so nobody ever sees zod's technical wording.
+z.config({ customError: () => "Something in your answers doesn't look quite right. Please check and try again." });
+
 export const RENT_MIN = 1000;
 export const RENT_MAX = 200000;
 export const COMMUTE_MIN = 5;

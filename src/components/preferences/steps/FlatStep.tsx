@@ -5,7 +5,7 @@ import type { Person } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { countMustHaves, type Draft } from "@/lib/preferences/draft";
+import { countMustHaves, type Draft, type DraftPatch } from "@/lib/preferences/draft";
 import { BATHROOMS_MAX, BATHROOMS_MIN, type FeatureChoice } from "@/lib/preferences/schema";
 import { FieldError } from "../FieldError";
 import { StepHeading } from "../StepHeading";
@@ -19,7 +19,7 @@ const LEVELS = [
 interface Props {
   person: Person;
   draft: Draft;
-  onChange: (patch: Partial<Draft>) => void;
+  onChange: (patch: DraftPatch) => void;
   error: string | null;
   showMustHaveWarning: boolean;
   onConfirmMustHaves: () => void;
@@ -28,15 +28,16 @@ interface Props {
 export function FlatStep({ person, draft, onChange, error, showMustHaveWarning, onConfirmMustHaves }: Props) {
   const color = colorClasses[person.color];
 
-  function setChoice(id: FeatureId, choice: FeatureChoice) {
-    onChange({ features: { ...draft.features, [id]: choice } });
+  function setChoice(id: FeatureId, choice: FeatureChoice | ((current?: FeatureChoice) => FeatureChoice)) {
+    onChange((d) => ({
+      features: { ...d.features, [id]: typeof choice === "function" ? choice(d.features[id]) : choice },
+    }));
   }
 
   function pickLevel(id: FeatureId, level: (typeof LEVELS)[number]["id"]) {
-    const current = draft.features[id];
     if (level === "nice_to_have") {
       // Keep her previous weight if she had one; otherwise start in the middle.
-      setChoice(id, { level, weight: current?.level === "nice_to_have" ? current.weight : "medium" });
+      setChoice(id, (current) => ({ level, weight: current?.level === "nice_to_have" ? current.weight : "medium" }));
     } else {
       setChoice(id, { level });
     }

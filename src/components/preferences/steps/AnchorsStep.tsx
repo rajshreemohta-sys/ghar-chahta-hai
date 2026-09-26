@@ -4,7 +4,7 @@ import type { Person } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import type { Draft } from "@/lib/preferences/draft";
+import type { Draft, DraftPatch } from "@/lib/preferences/draft";
 import { COMMUTE_MAX, COMMUTE_MIN, MAX_ANCHORS } from "@/lib/preferences/schema";
 import { FieldError } from "../FieldError";
 import { StepHeading } from "../StepHeading";
@@ -12,7 +12,7 @@ import { StepHeading } from "../StepHeading";
 interface Props {
   person: Person;
   draft: Draft;
-  onChange: (patch: Partial<Draft>) => void;
+  onChange: (patch: DraftPatch) => void;
   errors: (string | null)[];
 }
 
@@ -21,7 +21,7 @@ export function AnchorsStep({ person, draft, onChange, errors }: Props) {
   const anchors = draft.anchors;
 
   function edit(index: number, patch: Partial<Draft["anchors"][number]>) {
-    onChange({ anchors: anchors.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
+    onChange((d) => ({ anchors: d.anchors.map((a, i) => (i === index ? { ...a, ...patch } : a)) }));
   }
 
   return (
@@ -44,7 +44,7 @@ export function AnchorsStep({ person, draft, onChange, errors }: Props) {
               <span className={cn("text-sm font-bold uppercase tracking-wider", color.text)}>Place {i + 1}</span>
               <button
                 type="button"
-                onClick={() => onChange({ anchors: anchors.filter((_, j) => j !== i) })}
+                onClick={() => onChange((d) => ({ anchors: d.anchors.filter((_, j) => j !== i) }))}
                 className="rounded-full px-3 py-1 text-sm font-semibold text-cocoa-soft hover:bg-cream-deep hover:text-cocoa"
               >
                 Remove
@@ -84,7 +84,7 @@ export function AnchorsStep({ person, draft, onChange, errors }: Props) {
           type="button"
           variant="secondary"
           className="mt-4"
-          onClick={() => onChange({ anchors: [...anchors, { label: "", maxMinutes: "" }] })}
+          onClick={() => onChange((d) => ({ anchors: [...d.anchors, { label: "", maxMinutes: "" }] }))}
         >
           + Add a place
         </Button>

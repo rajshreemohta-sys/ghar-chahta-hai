@@ -4,7 +4,7 @@ import type { Person } from "@/config/people";
 import { colorClasses } from "@/config/theme";
 import { cn } from "@/lib/cn";
 import { formatRupees } from "@/lib/format";
-import { parseNumber, type Draft } from "@/lib/preferences/draft";
+import { parseNumber, type Draft, type DraftPatch } from "@/lib/preferences/draft";
 import { FieldError } from "../FieldError";
 import { StepHeading } from "../StepHeading";
 
@@ -13,7 +13,7 @@ const QUICK_PICKS = [10000, 12000, 15000, 18000, 20000, 25000];
 interface Props {
   person: Person;
   draft: Draft;
-  onChange: (patch: Partial<Draft>) => void;
+  onChange: (patch: DraftPatch) => void;
   error: string | null;
 }
 

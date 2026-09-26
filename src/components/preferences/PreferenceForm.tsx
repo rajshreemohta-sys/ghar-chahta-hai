@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Person } from "@/config/people";
 import { Button, Notice, Spinner } from "@/components/ui";
 import { preferencesApi } from "@/lib/preferences/api";
-import { toPreferences, tooManyMustHaves, validateStep, type Draft } from "@/lib/preferences/draft";
+import { countMustHaves, toPreferences, tooManyMustHaves, validateStep, type Draft, type DraftPatch } from "@/lib/preferences/draft";
 import { pinSchema, preferencesSchema } from "@/lib/preferences/schema";
 import type { OwnPreferencesResponse } from "@/lib/preferences/types";
 import type { SummarySection } from "./PreferenceSummary";
@@ -36,8 +36,9 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
   const [draft, setDraft] = useState<Draft>(initial);
   // Errors only appear once she's tried to move on from a step.
   const [tried, setTried] = useState<Partial<Record<Step, boolean>>>({});
-  const [mustHavesConfirmed, setMustHavesConfirmed] = useState(false);
-  const [showMustHaveWarning, setShowMustHaveWarning] = useState(false);
+  // How many must-haves she had when she said "Yes, I'm sure". Adding more asks again.
+  const [confirmedMustHaves, setConfirmedMustHaves] = useState(0);
+  const [warningRequested, setWarningRequested] = useState(false);
   const [returnToReview, setReturnToReview] = useState(false);
   const [pin, setPin] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
@@ -47,15 +48,13 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
   const step = STEPS[stepIndex];
   const isNew = mode === "new";
 
-  function update(patch: Partial<Draft>) {
-    const next = { ...draft, ...patch };
-    setDraft(next);
-    if (!tooManyMustHaves(next)) {
-      setMustHavesConfirmed(false);
-      setShowMustHaveWarning(false);
-    }
+  function update(patch: DraftPatch) {
+    setDraft((d) => ({ ...d, ...(typeof patch === "function" ? patch(d) : patch) }));
     setSubmitError(null);
   }
+
+  const mustHavesNeedConfirming = tooManyMustHaves(draft) && countMustHaves(draft) > confirmedMustHaves;
+  const showMustHaveWarning = warningRequested && mustHavesNeedConfirming;
 
   function goTo(index: number) {
     setStepIndex(index);
@@ -96,8 +95,8 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
     setTried((t) => ({ ...t, [step]: true }));
     if (!stepIsValid(step)) return;
 
-    if (step === "flat" && tooManyMustHaves(draft) && !mustHavesConfirmed) {
-      setShowMustHaveWarning(true);
+    if (step === "flat" && mustHavesNeedConfirming) {
+      setWarningRequested(true);
       return;
     }
     if (returnToReview) {
@@ -167,8 +166,8 @@ export function PreferenceForm({ person, initial, mode, onSaved, onNeedsPin, onC
             error={errors.flat}
             showMustHaveWarning={showMustHaveWarning}
             onConfirmMustHaves={() => {
-              setMustHavesConfirmed(true);
-              setShowMustHaveWarning(false);
+              setConfirmedMustHaves(countMustHaves(draft));
+              setWarningRequested(false);
               goTo(returnToReview ? STEPS.indexOf("review") : stepIndex + 1);
               setReturnToReview(false);
             }}
