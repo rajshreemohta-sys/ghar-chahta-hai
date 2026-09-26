@@ -1,16 +1,34 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { ListingVerdict } from "@/components/listings/ListingVerdict";
 import { ButtonLink, Card, Notice, PersonChip } from "@/components/ui";
 import { featureLabel, FEATURE_IDS } from "@/config/options";
 import { floorLabel, listingName, type Listing } from "@/lib/listings/schema";
 import { formatRupees } from "@/lib/format";
+import { evaluateListing, type Evaluation } from "@/lib/matching/evaluate";
 import { listListings } from "@/lib/server/listings";
+import { getGroupIfComplete } from "@/lib/server/preferences";
 
 export const metadata: Metadata = { title: "Flats · ghar chahta hai" };
 
-async function load(): Promise<Listing[] | null> {
+interface Checked {
+  listing: Listing;
+  /** null until all three have shared their preferences. */
+  evaluation: Evaluation | null;
+}
+
+/** Loads flats and checks each one on the server. Only the results reach the page. */
+async function load(): Promise<Checked[] | null> {
   try {
-    return await listListings();
+    const [listings, group] = await Promise.all([listListings(), getGroupIfComplete()]);
+    const checked = listings.map((listing) => ({
+      listing,
+      evaluation: group.complete ? evaluateListing(listing, group.group) : null,
+    }));
+    // Flats that pass first (best score first), then ruled-out ones; newest first within each.
+    const rank = (c: Checked) => (c.evaluation?.status === "passes" ? 0 : c.evaluation ? 1 : 2);
+    const score = (c: Checked) => (c.evaluation?.status === "passes" ? (c.evaluation.score ?? 0) : 0);
+    return checked.sort((a, b) => rank(a) - rank(b) || score(b) - score(a));
   } catch {
     return null;
   }
@@ -18,10 +36,12 @@ async function load(): Promise<Listing[] | null> {
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-/** Every flat added so far. Just the facts for now; checking and comparing come next. */
+/** Every flat added so far, each checked against all three: ruled out (with reasons) or scored. */
 export default async function ListingsPage() {
   await connection();
-  const listings = await load();
+  const checked = await load();
+  const passing = checked?.filter((c) => c.evaluation?.status === "passes").length ?? 0;
+  const ruledOut = checked?.filter((c) => c.evaluation?.status === "eliminated").length ?? 0;
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pb-16 pt-10 sm:px-6 sm:pt-14">
@@ -29,7 +49,9 @@ export default async function ListingsPage() {
         <div>
           <h1 className="font-display text-3xl font-semibold">Flats you&apos;ve found</h1>
           <p className="mt-1 text-cocoa-soft">
-            {listings?.length ? `${listings.length} so far.` : "Nothing added yet."} Anyone can add one.
+            {checked?.length
+              ? `${checked.length} so far · ${passing} meet${passing === 1 ? "s" : ""} everyone's must-haves · ${ruledOut} ruled out`
+              : "Nothing added yet. Anyone can add one."}
           </p>
         </div>
         <ButtonLink href="/listings/new" color="terracotta">
@@ -37,9 +59,9 @@ export default async function ListingsPage() {
         </ButtonLink>
       </header>
 
-      {listings === null ? (
+      {checked === null ? (
         <Notice tone="error">We couldn&apos;t load the flats just now. Please refresh in a moment.</Notice>
-      ) : listings.length === 0 ? (
+      ) : checked.length === 0 ? (
         <Card className="py-10 text-center">
           <p className="text-4xl" aria-hidden>
             🏡
@@ -49,7 +71,7 @@ export default async function ListingsPage() {
         </Card>
       ) : (
         <ul className="flex flex-col gap-4">
-          {listings.map((l) => {
+          {checked.map(({ listing: l, evaluation }) => {
             const has = FEATURE_IDS.filter((f) => l.features[f]);
             return (
               <li key={l.id}>
@@ -61,6 +83,13 @@ export default async function ListingsPage() {
                   <p className="mt-1 text-cocoa-soft">
                     {l.area} · {floorLabel(l.floor)} · {l.bedrooms} bed · {l.bathrooms} bath
                   </p>
+                  {evaluation ? (
+                    <ListingVerdict evaluation={evaluation} className="mt-4" />
+                  ) : (
+                    <p className="mt-4 rounded-2xl bg-cream-deep px-4 py-3 text-sm text-cocoa-soft">
+                      We&apos;ll check this flat once all three of you have shared your preferences.
+                    </p>
+                  )}
                   {has.length > 0 && (
                     <p className="mt-3 text-sm">
                       <span className="font-bold">Has:</span> {has.map(featureLabel).join(", ")}
