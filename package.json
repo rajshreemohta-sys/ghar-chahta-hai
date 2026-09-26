@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "db:reset-pin": "node --env-file=.env.local scripts/reset-pin.mjs"
   },
   "dependencies": {
     "@dicebear/collection": "^9.4.2",

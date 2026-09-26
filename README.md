@@ -22,3 +22,7 @@ npm run dev
 - `src/app/globals.css`: design tokens (colours, fonts, radii, shadows).
 - `src/components/ui/`: reusable `Card`, `Button`, `Avatar`.
 - `src/components/home/`: home screen sections.
+
+## Database
+- `npm run db:migrate`: applies `supabase/migrations/*.sql` (needs `.env.local`, from `vercel env pull .env.local`).
+- `npm run db:reset-pin -- <riya|meera|kavita> <4-digit PIN>`: sets a new PIN if someone forgets hers, and clears any wrong-try pause.
