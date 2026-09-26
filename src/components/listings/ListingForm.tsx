@@ -1,16 +1,24 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Avatar, Button, ButtonLink, Card, Notice, PersonChip, Spinner, Stepper } from "@/components/ui";
-import { FEATURES, PUNE_AREAS, type PuneArea } from "@/config/options";
-import { getPerson, people } from "@/config/people";
-import { colorClasses } from "@/config/theme";
+import { Button, ButtonLink, Card, Notice, PersonChip, Spinner, Stepper } from "@/components/ui";
+import { FEATURES, featureLabel, PUNE_AREAS, type FeatureId, type PuneArea } from "@/config/options";
+import { getPerson, people, type PersonId } from "@/config/people";
 import { cn } from "@/lib/cn";
 import { formatRupees } from "@/lib/format";
-import { emptyListingDraft, estimateMinutes, validateListing, withArea, type ListingDraft } from "@/lib/listings/draft";
+import {
+  emptyListingDraft,
+  estimateMinutes,
+  validateListing,
+  withArea,
+  type ListingDraft,
+  type ListingErrors,
+  type MissingField,
+} from "@/lib/listings/draft";
 import { floorLabel, listingName, type Listing, type ListingAnchor } from "@/lib/listings/schema";
 import { parseNumber } from "@/lib/preferences/draft";
 import { FieldError } from "../preferences/FieldError";
+import { WhoPicker } from "./WhoPicker";
 
 /** Text field styling. `size` sets the width (full by default; narrow for numbers). */
 const inputClass = (invalid?: boolean, size: "full" | "narrow" = "full") =>
@@ -20,12 +28,43 @@ const inputClass = (invalid?: boolean, size: "full" | "narrow" = "full") =>
     invalid ? "border-terracotta" : "border-line",
   );
 
-function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+/**
+ * A form section. When `summary` is given it starts folded, showing just the
+ * summary and an Edit button, unless `open` is set (missing info or an error).
+ */
+function Section({
+  title,
+  hint,
+  summary,
+  open: mustOpen,
+  children,
+}: {
+  title: string;
+  hint?: ReactNode;
+  summary?: ReactNode;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const folded = summary !== undefined && !mustOpen && !expanded;
   return (
     <Card className="p-5">
-      <h2 className="font-display text-xl font-semibold">{title}</h2>
-      {hint && <p className="mt-1 text-sm leading-relaxed text-cocoa-soft">{hint}</p>}
-      <div className="mt-4">{children}</div>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold">{title}</h2>
+        {folded && (
+          <button type="button" onClick={() => setExpanded(true)} className="shrink-0 rounded-full px-3 py-1 text-sm font-bold hover:bg-cream-deep">
+            Edit
+          </button>
+        )}
+      </div>
+      {folded ? (
+        <div className="mt-1 text-sm leading-relaxed text-cocoa-soft">{summary}</div>
+      ) : (
+        <>
+          {hint && <p className="mt-1 text-sm leading-relaxed text-cocoa-soft">{hint}</p>}
+          <div className="mt-4">{children}</div>
+        </>
+      )}
     </Card>
   );
 }
@@ -55,8 +94,38 @@ async function postListing(input: unknown): Promise<{ ok: true; listing: Listing
   }
 }
 
-export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
-  const [draft, setDraft] = useState<ListingDraft>(() => emptyListingDraft(anchors));
+/** Extra context when the form opens pre-filled from a link or screenshot. */
+export interface ConfirmContext {
+  mustAsk: FeatureId[];
+  notMentioned: FeatureId[];
+  missing: MissingField[];
+  locality: string | null;
+  source: "link" | "screenshot";
+}
+
+const SECTION_OF: Record<string, string> = {
+  addedBy: "who",
+  rent: "basics",
+  area: "basics",
+  nickname: "basics",
+  url: "basics",
+  floor: "building",
+  notes: "notes",
+};
+
+interface Props {
+  anchors: ListingAnchor[];
+  initial?: ListingDraft;
+  /** Present = the short "check what we found" version of the form. */
+  confirm?: ConfirmContext;
+  /** Called by "Add another flat" after saving (defaults to resetting this form). */
+  onAddAnother?: (addedBy: PersonId) => void;
+  onStartOver?: () => void;
+}
+
+export function ListingForm({ anchors, initial, confirm, onAddAnother, onStartOver }: Props) {
+  const [draft, setDraft] = useState<ListingDraft>(() => initial ?? emptyListingDraft(anchors));
+  const [answers, setAnswers] = useState<Partial<Record<FeatureId, boolean>>>({});
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -67,21 +136,37 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
     setSubmitError(null);
   };
 
+  const answer = (feature: FeatureId, has: boolean) => {
+    setAnswers((a) => ({ ...a, [feature]: has }));
+    update((d) => ({ features: { ...d.features, [feature]: has } }));
+  };
+
   const validation = validateListing(draft);
-  const errors = tried && !validation.ok ? validation.errors : {};
+  const unanswered = confirm?.mustAsk.filter((f) => answers[f] === undefined) ?? [];
+  const errors: ListingErrors = tried && !validation.ok ? { ...validation.errors } : {};
+  if (tried && unanswered.length) errors.questions = "Answer these so nobody's flat gets ruled out by mistake.";
+  const problemSections = new Set(
+    Object.keys(errors).map((k) => (k.startsWith("commutes.") ? "around" : (SECTION_OF[k] ?? k))),
+  );
+  const missing = new Set(confirm?.missing ?? []);
+
   const rent = parseNumber(draft.rent);
   const adder = draft.addedBy ? getPerson(draft.addedBy)! : null;
 
   async function submit() {
     if (saving) return;
     setTried(true);
-    if (!validation.ok) {
-      const count = Object.keys(validation.errors).length;
-      setSubmitError(count === 1 ? validation.first : `A few things need filling in (${count}). They're marked above.`);
-      // Bring the first problem into view once the error messages have rendered.
-      requestAnimationFrame(() =>
-        document.querySelector("[role=alert]")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    const problems = (validation.ok ? 0 : Object.keys(validation.errors).length) + (unanswered.length ? 1 : 0);
+    if (!validation.ok || unanswered.length) {
+      setSubmitError(
+        problems === 1
+          ? unanswered.length
+            ? "Answer the quick questions at the top first."
+            : (validation.ok ? "" : validation.first)
+          : `A few things need filling in (${problems}). They're marked above.`,
       );
+      // Bring the first problem into view once the error messages have rendered.
+      requestAnimationFrame(() => document.querySelector("[role=alert]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
       return;
     }
     setSaving(true);
@@ -97,8 +182,9 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
   }
 
   if (saved) {
+    const color = getPerson(saved.addedBy)!.color;
     return (
-      <Card tone={getPerson(saved.addedBy)!.color} className="flex flex-col items-center py-10 text-center">
+      <Card tone={color} className="flex flex-col items-center py-10 text-center">
         <p className="text-4xl" aria-hidden>
           🏠
         </p>
@@ -109,52 +195,107 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Button
             type="button"
-            color={getPerson(saved.addedBy)!.color}
+            color={color}
             onClick={() => {
+              if (onAddAnother) return onAddAnother(saved.addedBy);
               setDraft(emptyListingDraft(anchors, saved.addedBy));
+              setAnswers({});
               setTried(false);
               setSaved(null);
             }}
           >
             Add another flat
           </Button>
-          <ButtonLink href="/listings" variant="secondary">
-            See all flats
+          <ButtonLink href="/review" variant="secondary">
+            Review flats
           </ButtonLink>
         </div>
       </Card>
     );
   }
 
+  const has = FEATURES.filter((f) => draft.features[f.id]);
+  const short = !!confirm; // pre-filled from a link/screenshot: fold what's already known
+
   return (
     <div className="flex flex-col gap-5">
-      <Section title="Who's adding this flat?">
-        <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Who's adding this flat?">
-          {people.map((person) => {
-            const active = draft.addedBy === person.id;
-            const color = colorClasses[person.color];
-            return (
-              <button
-                key={person.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => update({ addedBy: person.id })}
-                className={cn(
-                  "flex flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3 font-bold transition",
-                  active ? cn(color.soft, color.border) : "border-transparent bg-cream-deep/60 hover:bg-cream-deep",
-                )}
-              >
-                <Avatar person={person} size="sm" />
-                {person.name}
-              </button>
-            );
-          })}
+      {confirm && (
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-semibold">Here&apos;s what we found</h2>
+            <p className="text-sm text-cocoa-soft">
+              Read from your {confirm.source === "link" ? "link" : "screenshot"}. Check it looks right, then add it.
+            </p>
+          </div>
+          {onStartOver && (
+            <button type="button" onClick={onStartOver} className="text-sm font-bold text-cocoa-soft underline underline-offset-2 hover:text-cocoa">
+              Start over
+            </button>
+          )}
         </div>
+      )}
+
+      {confirm && confirm.mustAsk.length > 0 && (
+        <Card tone="mustard" className="p-5">
+          <h2 className="font-display text-xl font-semibold">
+            {confirm.mustAsk.length === 1 ? "One quick question" : `${confirm.mustAsk.length} quick questions`}
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-cocoa-soft">
+            The ad doesn&apos;t say, and {confirm.mustAsk.length === 1 ? "it's" : "these are"} someone&apos;s must-have. Check the
+            ad, photos or ask the owner.
+          </p>
+          <ul className="mt-4 flex flex-col gap-3">
+            {confirm.mustAsk.map((feature) => (
+              <li key={feature} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold">
+                  <span aria-hidden>{FEATURES.find((f) => f.id === feature)?.emoji}</span> {featureLabel(feature)}?
+                </span>
+                <span className="flex gap-2" role="radiogroup" aria-label={featureLabel(feature)}>
+                  {([true, false] as const).map((yes) => (
+                    <button
+                      key={String(yes)}
+                      type="button"
+                      role="radio"
+                      aria-checked={answers[feature] === yes}
+                      onClick={() => answer(feature, yes)}
+                      className={cn(
+                        "min-w-16 rounded-full border px-4 py-2 text-sm font-bold transition",
+                        answers[feature] === yes
+                          ? yes
+                            ? "border-sage bg-sage text-white"
+                            : "border-cocoa bg-cocoa text-cream"
+                          : "border-line bg-white hover:bg-cream-deep",
+                      )}
+                    >
+                      {yes ? "Yes" : "No"}
+                    </button>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <FieldError message={errors.questions} />
+        </Card>
+      )}
+
+      <Section
+        title="Who's adding this flat?"
+        summary={short && adder ? <PersonChip id={adder.id} /> : undefined}
+        open={problemSections.has("who")}
+      >
+        <WhoPicker value={draft.addedBy} onChange={(addedBy) => update({ addedBy })} />
         <FieldError message={errors.addedBy} />
       </Section>
 
-      <Section title="The basics">
+      <Section
+        title="The basics"
+        summary={
+          short
+            ? `${Number.isFinite(rent) ? formatRupees(rent) : "?"} a month · ${draft.area || "?"}${draft.nickname ? ` · “${draft.nickname}”` : ""}`
+            : undefined
+        }
+        open={missing.has("rent") || missing.has("area") || problemSections.has("basics")}
+      >
         <div className="flex flex-col gap-4">
           <div>
             <Label htmlFor="rent">Monthly rent for the whole flat</Label>
@@ -198,6 +339,9 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
                 </option>
               ))}
             </select>
+            {missing.has("area") && confirm?.locality && (
+              <p className="mt-1 text-sm text-cocoa-soft">The ad says: “{confirm.locality}”. Pick the closest area.</p>
+            )}
             <FieldError message={errors.area} />
           </div>
 
@@ -233,7 +377,15 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
         </div>
       </Section>
 
-      <Section title="The building">
+      <Section
+        title="The building"
+        summary={
+          short
+            ? `${draft.floor === "" ? "Floor ?" : floorLabel(parseNumber(draft.floor))} · ${draft.bedrooms} bed · ${draft.bathrooms} bath`
+            : undefined
+        }
+        open={missing.has("floor") || missing.has("bathrooms") || problemSections.has("building")}
+      >
         <div className="flex flex-col gap-5">
           <div>
             <Label htmlFor="floor">Which floor?</Label>
@@ -270,6 +422,7 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
             <p id="bathrooms-label" className="mb-2 text-sm font-semibold text-cocoa-soft">
               Bathrooms
             </p>
+            {missing.has("bathrooms") && <p className="mb-2 text-sm text-cocoa-soft">The ad doesn&apos;t say how many.</p>}
             <Stepper
               id="bathrooms-label"
               label="bathrooms"
@@ -283,22 +436,40 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
         </div>
       </Section>
 
-      <Section title="What does it have?" hint="Tap everything this flat has. Leave the rest untapped.">
+      <Section
+        title="What does it have?"
+        hint="Tap everything this flat has. Leave the rest untapped."
+        summary={
+          short ? (
+            <>
+              <p>
+                <span className="font-bold text-cocoa">Has:</span> {has.length ? has.map((f) => f.label).join(", ") : "nothing listed"}
+              </p>
+              {confirm && confirm.notMentioned.length > 0 && (
+                <p className="mt-1">
+                  <span className="font-bold text-cocoa">Not in the ad, counted as no:</span>{" "}
+                  {confirm.notMentioned.map(featureLabel).join(", ")}
+                </p>
+              )}
+            </>
+          ) : undefined
+        }
+      >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Features this flat has">
           {FEATURES.map((feature) => {
-            const has = draft.features[feature.id];
+            const on = draft.features[feature.id];
             return (
               <button
                 key={feature.id}
                 type="button"
-                aria-pressed={has}
+                aria-pressed={on}
                 onClick={() => update((d) => ({ features: { ...d.features, [feature.id]: !d.features[feature.id] } }))}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-bold transition active:scale-95",
-                  has ? "border-sage bg-sage-soft text-sage-deep" : "border-line bg-white text-cocoa-soft hover:bg-cream-deep",
+                  on ? "border-sage bg-sage-soft text-sage-deep" : "border-line bg-white text-cocoa-soft hover:bg-cream-deep",
                 )}
               >
-                <span aria-hidden>{has ? "✓" : feature.emoji}</span>
+                <span aria-hidden>{on ? "✓" : feature.emoji}</span>
                 {feature.label}
               </button>
             );
@@ -310,6 +481,15 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
         <Section
           title="Getting around"
           hint="How long from this flat to each of your places? We've filled in rough estimates. Check a map app and fix them if you can."
+          summary={
+            short && draft.commutes.every((c) => c.minutes !== "") ? (
+              <>
+                Estimated:{" "}
+                {anchors.map((a, i) => `${getPerson(a.person)!.name} ~${draft.commutes[i].minutes} min`).join(" · ")}
+              </>
+            ) : undefined
+          }
+          open={problemSections.has("around")}
         >
           <ul className="flex flex-col gap-4">
             {anchors.map((anchor, i) => {
@@ -356,7 +536,11 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
         </Section>
       )}
 
-      <Section title="Anything else?">
+      <Section
+        title="Anything else?"
+        summary={short ? draft.notes || "No notes." : undefined}
+        open={problemSections.has("notes")}
+      >
         <Label htmlFor="notes" optional>
           Notes
         </Label>
@@ -379,6 +563,8 @@ export function ListingForm({ anchors }: { anchors: ListingAnchor[] }) {
             <>
               <Spinner className="size-4" /> Adding…
             </>
+          ) : confirm ? (
+            "Looks good, add this flat"
           ) : (
             "Add this flat"
           )}

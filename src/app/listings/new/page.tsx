@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ListingForm } from "@/components/listings/ListingForm";
+import { AddFlatFlow } from "@/components/listings/AddFlatFlow";
 import { WaitingForEveryone } from "@/components/shared/WaitingForEveryone";
 import { Notice } from "@/components/ui";
 import { getListingAnchors, type AnchorsResult } from "@/lib/server/listings";
@@ -28,7 +28,7 @@ export default async function NewListingPage() {
         </Link>
         <h1 className="mt-3 font-display text-3xl font-semibold">Add a flat</h1>
         <p className="mt-2 leading-relaxed text-cocoa-soft">
-          Found one? Pop in the details and we&apos;ll check it against what all three of you need.
+          Found one? Paste the link or a screenshot and we&apos;ll fill in the details, then check it against what all three of you need.
         </p>
       </header>
 
@@ -39,7 +39,7 @@ export default async function NewListingPage() {
           You can add flats once all three of you have shared your preferences, so each flat can be checked against everyone&apos;s needs.
         </WaitingForEveryone>
       ) : (
-        <ListingForm anchors={context.anchors} />
+        <AddFlatFlow anchors={context.anchors} mustHaves={context.mustHaves} minBathrooms={context.minBathrooms} />
       )}
     </main>
   );

@@ -3,6 +3,7 @@ import { FEATURE_IDS, type FeatureId, type PuneArea } from "@/config/options";
 import type { PersonId } from "@/config/people";
 import { parseNumber } from "@/lib/preferences/draft";
 import { firstError } from "@/lib/preferences/schema";
+import type { ExtractedListing } from "./extracted";
 import { listingSchema, type ListingAnchor, type ListingInput } from "./schema";
 
 /** The listing form's working copy. Numbers stay as text while typing. */
@@ -89,4 +90,56 @@ export function validateListing(draft: ListingDraft): { ok: true; input: Listing
     errors[key] ??= issue.message;
   }
   return { ok: false, errors, first: firstError(result.error) };
+}
+
+/** Fields the confirm screen must ask for because the ad didn't say. */
+export type MissingField = "rent" | "area" | "floor" | "bathrooms";
+
+export interface ConfirmPlan {
+  draft: ListingDraft;
+  /** Someone's must-have that the ad doesn't mention: ask yes/no. */
+  mustAsk: FeatureId[];
+  /** Not mentioned and nobody's must-have: counted as "no", and shown so it's not hidden. */
+  notMentioned: FeatureId[];
+  missing: MissingField[];
+}
+
+/** Turns what the AI read into a pre-filled draft, and works out what still needs asking. */
+export function planFromExtracted(
+  extracted: ExtractedListing,
+  anchors: ListingAnchor[],
+  addedBy: PersonId,
+  mustHaves: FeatureId[],
+  minBathrooms: number,
+): ConfirmPlan {
+  const base = emptyListingDraft(anchors, addedBy);
+  const features = Object.fromEntries(FEATURE_IDS.map((f) => [f, extracted.features[f] === "yes"])) as Record<FeatureId, boolean>;
+  const unknown = (f: FeatureId) => extracted.features[f] === "not_mentioned";
+  // A ground-floor flat already meets a lift must-have, so don't ask.
+  const mustAsk = mustHaves.filter((f) => unknown(f) && !(f === "lift" && extracted.floor === 0));
+
+  const draft = withArea(
+    {
+      ...base,
+      nickname: extracted.nickname,
+      url: extracted.url,
+      rent: extracted.rent === null ? "" : String(extracted.rent),
+      floor: extracted.floor === null ? "" : String(extracted.floor),
+      bedrooms: extracted.bedrooms ?? base.bedrooms,
+      bathrooms: extracted.bathrooms ?? base.bathrooms,
+      features,
+      notes: extracted.notes,
+    },
+    extracted.area ?? "",
+    anchors,
+  );
+
+  const missing: MissingField[] = [];
+  if (extracted.rent === null) missing.push("rent");
+  if (extracted.area === null) missing.push("area");
+  if (extracted.floor === null) missing.push("floor");
+  // Only worth asking when someone needs more than one bathroom.
+  if (extracted.bathrooms === null && minBathrooms > 1) missing.push("bathrooms");
+
+  return { draft, mustAsk, notMentioned: FEATURE_IDS.filter((f) => unknown(f) && !mustAsk.includes(f)), missing };
 }

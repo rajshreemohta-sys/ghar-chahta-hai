@@ -1,5 +1,6 @@
 import "server-only";
 import { areaInText } from "@/config/geo";
+import { FEATURE_IDS, type FeatureId } from "@/config/options";
 import type { PersonId } from "@/config/people";
 import type { Listing, ListingAnchor, ListingInput, ListingStatus } from "@/lib/listings/schema";
 import { DatabaseError, getGroupIfComplete } from "./preferences";
@@ -50,7 +51,16 @@ function fail(context: string, error: unknown): never {
   throw new DatabaseError(context);
 }
 
-export type AnchorsResult = { complete: true; anchors: ListingAnchor[] } | { complete: false; waitingFor: PersonId[] };
+export type AnchorsResult =
+  | {
+      complete: true;
+      anchors: ListingAnchor[];
+      /** Features that are someone's must-have: the ones worth asking about if an ad doesn't say. */
+      mustHaves: FeatureId[];
+      /** The most bathrooms anyone needs. */
+      minBathrooms: number;
+    }
+  | { complete: false; waitingFor: PersonId[] };
 
 /**
  * Everyone's places (label + area only), so a flat's commutes can be filled in.
@@ -59,10 +69,13 @@ export type AnchorsResult = { complete: true; anchors: ListingAnchor[] } | { com
 export async function getListingAnchors(): Promise<AnchorsResult> {
   const result = await getGroupIfComplete();
   if (!result.complete) return result;
+  const everyone = Object.values(result.group);
   const anchors = (Object.keys(result.group) as PersonId[]).flatMap((person) =>
     result.group[person].anchors.map((a) => ({ person, label: a.label, area: a.area ?? areaInText(a.label) })),
   );
-  return { complete: true, anchors };
+  const mustHaves = FEATURE_IDS.filter((f) => everyone.some((p) => p.features[f]?.level === "must_have"));
+  const minBathrooms = Math.max(...everyone.map((p) => p.minBathrooms));
+  return { complete: true, anchors, mustHaves, minBathrooms };
 }
 
 export async function createListing(input: ListingInput): Promise<Listing> {
