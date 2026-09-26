@@ -4,10 +4,9 @@ import { ClosestOptions } from "@/components/conflicts/ClosestOptions";
 import { ConflictCard } from "@/components/conflicts/ConflictCard";
 import { GroupNeeds } from "@/components/conflicts/GroupNeeds";
 import { HeadsUps } from "@/components/conflicts/HeadsUps";
-import { Avatar, ButtonLink, Card, Notice } from "@/components/ui";
-import { getPerson } from "@/config/people";
+import { WaitingForEveryone } from "@/components/shared/WaitingForEveryone";
+import { ButtonLink, Card, Notice } from "@/components/ui";
 import { analyzeConflicts } from "@/lib/conflicts/analyze";
-import { listNames } from "@/lib/conflicts/describe";
 import { getGroupIfComplete, type GroupResult } from "@/lib/server/preferences";
 
 export const metadata: Metadata = { title: "Conflict check · ghar chahta hai" };
@@ -44,12 +43,17 @@ export default async function ConflictsPage() {
       {result === null ? (
         <Notice tone="error">We couldn&apos;t run the check just now. Please refresh in a moment.</Notice>
       ) : !result.complete ? (
-        <Waiting waitingFor={result.waitingFor} />
+        <WaitingForEveryone waitingFor={result.waitingFor}>
+          The check runs once all three of you have shared your answers. Until then, everyone&apos;s answers stay private.
+        </WaitingForEveryone>
       ) : (
         <Report group={result.group} />
       )}
 
       <div className="flex flex-wrap justify-center gap-3">
+        <ButtonLink href="/listings/new" color="terracotta">
+          Add a flat →
+        </ButtonLink>
         <ButtonLink href="/status" variant="secondary">
           See who&apos;s done
         </ButtonLink>
@@ -58,22 +62,6 @@ export default async function ConflictsPage() {
         </ButtonLink>
       </div>
     </main>
-  );
-}
-
-function Waiting({ waitingFor }: { waitingFor: Parameters<typeof listNames>[0] }) {
-  return (
-    <Card className="flex flex-col items-center text-center">
-      <div className="flex -space-x-3">
-        {waitingFor.map((id) => (
-          <Avatar key={id} person={getPerson(id)!} size="md" />
-        ))}
-      </div>
-      <p className="mt-4 font-display text-xl font-semibold">Waiting for {listNames(waitingFor)}</p>
-      <p className="mt-2 max-w-sm text-cocoa-soft">
-        The check runs once all three of you have shared your answers. Until then, everyone&apos;s answers stay private.
-      </p>
-    </Card>
   );
 }
 

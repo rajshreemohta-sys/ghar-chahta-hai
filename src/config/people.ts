@@ -47,6 +47,8 @@ export const people: Person[] = [
   },
 ];
 
+export const PERSON_IDS = people.map((p) => p.id) as [PersonId, ...PersonId[]];
+
 export function getPerson(id: string): Person | undefined {
   return people.find((p) => p.id === id);
 }

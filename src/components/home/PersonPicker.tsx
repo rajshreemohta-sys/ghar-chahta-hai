@@ -48,6 +48,9 @@ export function PersonPicker() {
         <ButtonLink href="/conflicts" variant="ghost" className="text-sm">
           Conflict check →
         </ButtonLink>
+        <ButtonLink href="/listings" variant="ghost" className="text-sm">
+          Flats →
+        </ButtonLink>
       </div>
     </section>
   );
