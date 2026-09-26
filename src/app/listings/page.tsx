@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { CompromiseBreakdown } from "@/components/listings/CompromiseBreakdown";
 import { ListingVerdict } from "@/components/listings/ListingVerdict";
 import { ButtonLink, Card, Notice, PersonChip } from "@/components/ui";
 import { featureLabel, FEATURE_IDS } from "@/config/options";
 import { floorLabel, listingName, type Listing } from "@/lib/listings/schema";
 import { formatRupees } from "@/lib/format";
+import { compromiseBreakdown, type Breakdown } from "@/lib/matching/compromise";
 import { evaluateListing, type Evaluation } from "@/lib/matching/evaluate";
 import { listListings } from "@/lib/server/listings";
 import { getGroupIfComplete } from "@/lib/server/preferences";
@@ -15,16 +17,20 @@ interface Checked {
   listing: Listing;
   /** null until all three have shared their preferences. */
   evaluation: Evaluation | null;
+  /** Only for flats that pass the gate. */
+  breakdown: Breakdown | null;
 }
 
 /** Loads flats and checks each one on the server. Only the results reach the page. */
 async function load(): Promise<Checked[] | null> {
   try {
     const [listings, group] = await Promise.all([listListings(), getGroupIfComplete()]);
-    const checked = listings.map((listing) => ({
-      listing,
-      evaluation: group.complete ? evaluateListing(listing, group.group) : null,
-    }));
+    const checked = listings.map((listing): Checked => {
+      if (!group.complete) return { listing, evaluation: null, breakdown: null };
+      const evaluation = evaluateListing(listing, group.group);
+      const breakdown = evaluation.status === "passes" ? compromiseBreakdown(listing, group.group, evaluation) : null;
+      return { listing, evaluation, breakdown };
+    });
     // Flats that pass first (best score first), then ruled-out ones; newest first within each.
     const rank = (c: Checked) => (c.evaluation?.status === "passes" ? 0 : c.evaluation ? 1 : 2);
     const score = (c: Checked) => (c.evaluation?.status === "passes" ? (c.evaluation.score ?? 0) : 0);
@@ -71,7 +77,7 @@ export default async function ListingsPage() {
         </Card>
       ) : (
         <ul className="flex flex-col gap-4">
-          {checked.map(({ listing: l, evaluation }) => {
+          {checked.map(({ listing: l, evaluation, breakdown }) => {
             const has = FEATURE_IDS.filter((f) => l.features[f]);
             return (
               <li key={l.id}>
@@ -84,7 +90,10 @@ export default async function ListingsPage() {
                     {l.area} · {floorLabel(l.floor)} · {l.bedrooms} bed · {l.bathrooms} bath
                   </p>
                   {evaluation ? (
-                    <ListingVerdict evaluation={evaluation} className="mt-4" />
+                    <>
+                      <ListingVerdict evaluation={evaluation} className="mt-4" />
+                      {breakdown && <CompromiseBreakdown breakdown={breakdown} className="mt-3" />}
+                    </>
                   ) : (
                     <p className="mt-4 rounded-2xl bg-cream-deep px-4 py-3 text-sm text-cocoa-soft">
                       We&apos;ll check this flat once all three of you have shared your preferences.
